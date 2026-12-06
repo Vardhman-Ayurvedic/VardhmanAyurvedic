@@ -16,6 +16,9 @@ Next.js 16 · React 19 · Tailwind CSS 4 · Supabase · Razorpay · Resend · ho
 | Compliance | Every product has a classification (OTC, Prescription, Cosmetic, Raw Herb). Prescription products can never be added to cart or ordered online; they get a prescription-upload enquiry instead. Enforced in the UI, the order API, and the database |
 | Enquiries | Product, wholesale, retail and general enquiry forms · prescription upload · WhatsApp shortcuts everywhere |
 | Community | Review submission with star rating, photo, Instagram Reel link and consent · moderation before publishing · Instagram Reels grid |
+| Admin: catalogue | Add/edit products, pack sizes, prices, stock and photos · show/hide and in-stock switches with bulk actions · brands (logos) and categories (images) |
+| Admin: imports | Excel export, edit and re-upload with a preview of every change · import products and photos from Shopify-based brand websites (e.g. Himalaya), re-run to refresh prices and stock |
+| Admin: website content | Announcement bar, hero text, offers slider, store details (logo, address, phone, WhatsApp, GST, hours, map, delivery charges, COD), Our Story text and photos |
 | Admin (`/admin`) | Password login · orders with status updates and customer notes (customer is emailed) · enquiries (with prescription files) · review approve/reject · product list |
 | Policies | Draft Privacy, Terms, Shipping and Returns pages (`/policies/...`) |
 | SEO | Per-page titles and descriptions, product structured data, sitemap.xml, robots.txt |
@@ -41,6 +44,8 @@ Copy `API_URL`, `ANON_KEY` and `SERVICE_ROLE_KEY` into `.env.local` as `NEXT_PUB
 
 ## Where to edit content
 
+Products, brands, categories, photos, store details, banners and the Our Story page are edited in **Admin** (`/admin`). The files below only hold fixed facts and the demo seed data.
+
 | What | File |
 |---|---|
 | Address, phone, WhatsApp, email, hours, Instagram, delivery fee, free-delivery threshold, COD on/off | `lib/site.ts` |
@@ -56,7 +61,7 @@ Everything marked **Demo** or **Sample** on the site is placeholder content and 
 
 ### 1. Supabase (database, customer accounts, file storage)
 1. Create a free project at supabase.com (region: Mumbai).
-2. Apply the database: `npx supabase link --project-ref <your-ref>` then `npx supabase db push` (or paste each file in `supabase/migrations/` into the SQL Editor, in order).
+2. Apply the database: `npx supabase link --project-ref <your-ref>` then `npx supabase db push` (or paste each file in `supabase/migrations/` into the SQL Editor, in order). This also creates the photo storage bucket and the website-content table. Optional: run `supabase/seed.sql` to load the demo catalogue; skip it if you will import real products straight away.
 3. Project Settings → API → copy the URL, `anon` key and `service_role` key into `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`.
 4. Authentication → Emails → Templates: in both **Magic Link** and **Confirm signup**, replace the body with `supabase/templates/login-code.html` (it shows the 6-digit `{{ .Token }}` instead of a link). Set the code expiry to 600 seconds under Authentication → Providers → Email.
 5. Authentication → Emails → SMTP Settings: turn on custom SMTP using Resend (host `smtp.resend.com`, port 465, user `resend`, password = your Resend API key). Supabase's built-in sender only allows a few emails per hour, which is not enough for customer logins.
