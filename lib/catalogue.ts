@@ -95,19 +95,25 @@ function toCategory(r: Row, count = 0): Category {
 }
 
 async function activeCounts() {
-  const db = supabaseAdmin();
-  if (!db) return { byCompany: new Map<string, number>(), byCategory: new Map<string, number>() };
-  const rows: Row[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data } = await db.from("products").select("company_slug, category_slug").eq("active", true).range(from, from + 999);
-    rows.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
   const byCompany = new Map<string, number>();
   const byCategory = new Map<string, number>();
-  for (const r of rows) {
-    byCompany.set(String(r.company_slug), (byCompany.get(String(r.company_slug)) ?? 0) + 1);
-    if (r.category_slug) byCategory.set(String(r.category_slug), (byCategory.get(String(r.category_slug)) ?? 0) + 1);
+  const db = supabaseAdmin();
+  if (!db) return { byCompany, byCategory };
+  const { data, error } = await db.rpc("product_counts");
+  if (!error) {
+    for (const r of (data ?? []) as { kind: string; slug: string; visible: number }[]) {
+      (r.kind === "company" ? byCompany : byCategory).set(r.slug, Number(r.visible));
+    }
+    return { byCompany, byCategory };
+  }
+  // Database function not deployed yet: count by paging through products instead.
+  for (let from = 0; ; from += 1000) {
+    const { data: rows } = await db.from("products").select("company_slug, category_slug").eq("active", true).range(from, from + 999);
+    for (const r of rows ?? []) {
+      byCompany.set(r.company_slug, (byCompany.get(r.company_slug) ?? 0) + 1);
+      if (r.category_slug) byCategory.set(r.category_slug, (byCategory.get(r.category_slug) ?? 0) + 1);
+    }
+    if (!rows || rows.length < 1000) break;
   }
   return { byCompany, byCategory };
 }
