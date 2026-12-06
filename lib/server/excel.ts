@@ -1,36 +1,11 @@
 import ExcelJS from "exceljs";
-import { Readable } from "node:stream";
 import { concerns, slugify } from "@/lib/catalogue-shared";
+import { COLUMNS, parseSheet, type SheetKey, type SheetRow } from "@/lib/excel-sheet";
 import { supabaseAdmin } from "@/lib/server/supabase";
 import type { Classification } from "@/lib/types";
 
-// One spreadsheet row = one pack size of a product. Rows with the same Product Code
-// (or the same Brand + Product Name) belong to the same product.
-export const COLUMNS = [
-  { key: "code", header: "Product Code", note: "Leave empty for new products. Filled in when you export; keep it to update that product." },
-  { key: "name", header: "Product Name", note: "Required for new products." },
-  { key: "brand", header: "Brand", note: "Required for new products. A new brand is created if it does not exist." },
-  { key: "pack", header: "Pack Size", note: "Required. e.g. 100 g, 60 tablets, 200 ml" },
-  { key: "mrp", header: "MRP", note: "Number, in rupees" },
-  { key: "price", header: "Price", note: "Selling price in rupees. Required for new pack sizes." },
-  { key: "inStock", header: "In Stock", note: "Yes / No" },
-  { key: "visible", header: "Show On Website", note: "Yes / No" },
-  { key: "category", header: "Category", note: "Category name, e.g. Churna & Powders" },
-  { key: "type", header: "Type", note: "OTC / Prescription / Cosmetic / Raw Herb" },
-  { key: "form", header: "Form", note: "Tablet, Churna, Oil, Syrup..." },
-  { key: "short", header: "Short Description", note: "" },
-  { key: "description", header: "Description", note: "" },
-  { key: "ingredients", header: "Ingredients", note: "Separate with ; e.g. Ashwagandha: 250 mg; Brahmi" },
-  { key: "uses", header: "Shop By Need", note: `Separate with , from: ${concerns.map((c) => c.name).join(", ")}` },
-  { key: "howToUse", header: "How To Use", note: "" },
-  { key: "storage", header: "Storage", note: "" },
-  { key: "images", header: "Image URLs", note: "Separate with , (first is the main photo)" },
-  { key: "featured", header: "Featured", note: "Yes / No" },
-  { key: "bestseller", header: "Bestseller", note: "Yes / No" },
-] as const;
-
-type Key = (typeof COLUMNS)[number]["key"];
-export type SheetRow = Partial<Record<Key, string>> & { _row: number };
+type Key = SheetKey;
+export { COLUMNS, type SheetRow };
 
 const TYPES: Record<string, Classification> = { otc: "otc", prescription: "prescription", rx: "prescription", cosmetic: "cosmetic", "raw herb": "raw_herb", raw_herb: "raw_herb", "raw herbs": "raw_herb" };
 const yes = (v?: string) => (v === undefined || v === "" ? undefined : /^(y|yes|true|1|on)$/i.test(v.trim()));
@@ -40,44 +15,8 @@ const money = (v?: string) => {
   return Number.isFinite(n) && n >= 0 ? Math.round(n) : NaN;
 };
 
-function cellText(v: ExcelJS.CellValue): string {
-  if (v === null || v === undefined) return "";
-  if (typeof v === "object") {
-    if ("text" in v && typeof v.text === "string") return v.text;
-    if ("result" in v) return cellText(v.result as ExcelJS.CellValue);
-    if ("richText" in v) return v.richText.map((r) => r.text).join("");
-    if (v instanceof Date) return v.toISOString().slice(0, 10);
-  }
-  return String(v).trim();
-}
-
 export async function readSheet(file: File): Promise<SheetRow[]> {
-  const wb = new ExcelJS.Workbook();
-  const buf = Buffer.from(await file.arrayBuffer());
-  if (/\.csv$/i.test(file.name)) await wb.csv.read(Readable.from(buf));
-  else await wb.xlsx.load(buf as unknown as ArrayBuffer);
-  const ws = wb.worksheets.find((w) => w.name.toLowerCase() === "products") ?? wb.worksheets[0];
-  if (!ws) return [];
-
-  const headerRow = ws.getRow(1);
-  const map = new Map<number, Key>();
-  headerRow.eachCell((cell, col) => {
-    const h = cellText(cell.value).toLowerCase().replace(/[^a-z]/g, "");
-    const c = COLUMNS.find((x) => x.header.toLowerCase().replace(/[^a-z]/g, "") === h || x.key.toLowerCase() === h);
-    if (c) map.set(col, c.key);
-  });
-
-  const rows: SheetRow[] = [];
-  ws.eachRow((row, n) => {
-    if (n === 1) return;
-    const r: SheetRow = { _row: n };
-    map.forEach((key, col) => {
-      const t = cellText(row.getCell(col).value);
-      if (t) r[key] = t;
-    });
-    if (Object.keys(r).length > 1) rows.push(r);
-  });
-  return rows.slice(0, 20000);
+  return parseSheet(await file.arrayBuffer(), file.name);
 }
 
 export type PlanItem = {
@@ -130,15 +69,20 @@ export async function planImport(rows: SheetRow[], apply = false) {
   const slugs = [...groups.keys()];
   const existing = new Map<string, ProductRowDb>();
   const existingVariants = new Map<string, VariantRowDb[]>();
-  for (let i = 0; i < slugs.length; i += 300) {
-    const chunk = slugs.slice(i, i + 300);
-    const [{ data: ps }, { data: vs }] = await Promise.all([
-      db.from("products").select("*").in("slug", chunk),
-      db.from("product_variants").select("*").in("product_slug", chunk),
-    ]);
-    for (const p of ps ?? []) existing.set(p.slug, p);
-    for (const v of vs ?? []) existingVariants.set(v.product_slug, [...(existingVariants.get(v.product_slug) ?? []), v]);
+  // Small lookups keep each request URL short; they run a few at a time.
+  const lookups: Promise<void>[] = [];
+  for (let i = 0; i < slugs.length; i += 100) {
+    const chunk = slugs.slice(i, i + 100);
+    lookups.push(
+      (async () => {
+        const [p, v] = await Promise.all([db.from("products").select("*").in("slug", chunk), db.from("product_variants").select("*").in("product_slug", chunk)]);
+        if (p.error || v.error) throw new Error(`Could not read the current catalogue: ${(p.error ?? v.error)!.message}`);
+        for (const row of p.data ?? []) existing.set(row.slug, row);
+        for (const row of v.data ?? []) existingVariants.set(row.product_slug, [...(existingVariants.get(row.product_slug) ?? []), row]);
+      })(),
+    );
   }
+  await Promise.all(lookups);
 
   const plan: PlanItem[] = [];
   const newBrands = new Map<string, string>();
@@ -159,10 +103,7 @@ export async function planImport(rows: SheetRow[], apply = false) {
       if (found) brandSlug = found;
       else {
         brandSlug = slugify(brandName);
-        if (!brandBySlug.has(brandSlug)) {
-          newBrands.set(brandSlug, brandName);
-          warnings.push(`New brand "${brandName}" will be created`);
-        }
+        if (!brandBySlug.has(brandSlug)) newBrands.set(brandSlug, brandName);
       }
     }
     if (!prev && !first.name) errors.push("Product Name is required for new products");
@@ -261,15 +202,21 @@ export async function planImport(rows: SheetRow[], apply = false) {
     }
   }
 
+  // Kept small so large files never exceed the response size limit.
+  const problems = [...rowErrors.map((r) => `Row ${r.row}: ${r.error}`), ...plan.flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`))];
+  const notes = plan.flatMap((p) => p.warnings.map((w) => `${p.name}: ${w}`));
   return {
-    plan,
-    rowErrors,
     summary: {
       create: plan.filter((p) => p.action === "create" && !p.errors.length).length,
       update: plan.filter((p) => p.action === "update" && !p.errors.length).length,
       failed: plan.filter((p) => p.errors.length).length + rowErrors.length,
-      newBrands: newBrands.size,
+      problems: problems.length,
+      notes: notes.length,
     },
+    newBrands: [...newBrands.values()],
+    problems: problems.slice(0, 200),
+    notes: notes.slice(0, 200),
+    sample: plan.slice(0, 100),
   };
 }
 

@@ -3,44 +3,49 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { slugify } from "@/lib/catalogue-shared";
 import { requireAdmin } from "@/lib/server/admin-auth";
-import { planImport, readSheet } from "@/lib/server/excel";
+import { BATCH_ROWS, COLUMNS, type SheetRow } from "@/lib/excel-sheet";
+import { planImport } from "@/lib/server/excel";
 import { fetchShopifyFeed, importFeedProducts, storeOrigin, type FeedProduct, type ImportOptions } from "@/lib/server/shopify";
 import { supabaseAdmin } from "@/lib/server/supabase";
 import type { Classification } from "@/lib/types";
 
-export type ExcelResult = Awaited<ReturnType<typeof planImport>> & { error?: string; applied?: boolean };
+export type ExcelResult = Awaited<ReturnType<typeof planImport>>;
 
-async function sheetFrom(formData: FormData) {
-  const file = formData.get("file");
-  if (!(file instanceof File) || !file.size) throw new Error("Choose an Excel (.xlsx) or CSV file");
-  if (!/\.(xlsx|csv)$/i.test(file.name)) throw new Error("Use an .xlsx or .csv file");
-  if (file.size > 3.5 * 1024 * 1024) throw new Error("File is larger than 3.5 MB. Split it into smaller files.");
-  return readSheet(file);
+// The browser reads the file and sends it in batches, so each call stays well inside
+// the server's time and size limits.
+function cleanRows(input: unknown): SheetRow[] {
+  if (!Array.isArray(input) || input.length > BATCH_ROWS * 2) throw new Error("Batch is too large");
+  const keys = new Set<string>(COLUMNS.map((c) => c.key));
+  return input.map((raw) => {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const row: SheetRow = { _row: Number(r._row) || 0 };
+    for (const [k, v] of Object.entries(r)) if (keys.has(k) && v !== undefined && v !== null && v !== "") (row as Record<string, unknown>)[k] = String(v).slice(0, 8000);
+    return row;
+  });
 }
 
-const empty = { plan: [], rowErrors: [], summary: { create: 0, update: 0, failed: 0, newBrands: 0 } };
-
-export async function previewExcel(formData: FormData): Promise<ExcelResult> {
+export async function checkExcelBatch(rows: unknown): Promise<ExcelResult | { error: string }> {
   await requireAdmin();
   try {
-    const rows = await sheetFrom(formData);
-    if (!rows.length) return { ...empty, error: "No product rows found. Check the first row has the column headings." };
-    return await planImport(rows, false);
+    return await planImport(cleanRows(rows), false);
   } catch (e) {
-    return { ...empty, error: e instanceof Error ? e.message : "Could not read the file" };
+    return { error: e instanceof Error ? e.message : "Could not check these rows" };
   }
 }
 
-export async function applyExcel(formData: FormData): Promise<ExcelResult> {
+export async function importExcelBatch(rows: unknown): Promise<ExcelResult | { error: string }> {
   await requireAdmin();
   try {
-    const result = await planImport(await sheetFrom(formData), true);
-    updateTag("catalogue");
-    revalidatePath("/", "layout");
-    return { ...result, applied: true };
+    return await planImport(cleanRows(rows), true);
   } catch (e) {
-    return { ...empty, error: e instanceof Error ? e.message : "Import failed" };
+    return { error: e instanceof Error ? e.message : "Import failed" };
   }
+}
+
+export async function finishExcelImport() {
+  await requireAdmin();
+  updateTag("catalogue");
+  revalidatePath("/", "layout");
 }
 
 export async function loadFeed(url: string): Promise<{ origin?: string; products?: FeedProduct[]; vendor?: string; error?: string }> {

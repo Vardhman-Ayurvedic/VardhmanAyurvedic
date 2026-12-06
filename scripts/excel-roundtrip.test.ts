@@ -24,8 +24,8 @@ async function main() {
 
   const preview = await planImport(await readSheet(file), false);
   console.log("preview summary:", preview.summary);
-  console.log("row errors:", preview.rowErrors);
-  console.log("plan:", preview.plan.map((p) => `${p.action} ${p.slug} packs=${p.packs} errors=${p.errors.join("|")} warnings=${p.warnings.join("|")}`));
+  console.log("problems:", preview.problems, "notes:", preview.notes, "new brands:", preview.newBrands);
+  console.log("plan:", preview.sample.map((p) => `${p.action} ${p.slug} packs=${p.packs}`));
 
   const before = await db.from("product_variants").select("price, in_stock").eq("id", "triphala-churna-0").single();
   console.log("before apply triphala 100 g:", before.data);
