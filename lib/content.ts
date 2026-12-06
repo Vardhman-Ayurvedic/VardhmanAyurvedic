@@ -47,8 +47,8 @@ export const defaultContent: SiteContent = {
   store: {
     logoUrl: "",
     address: "Store address to be confirmed, Vadodara, Gujarat, India",
-    phone: "+91 00000 00000",
-    whatsapp: "910000000000",
+    phone: "+91 94295 36817",
+    whatsapp: "919429536817",
     email: "info@vardhmanayurvedic.com",
     gst: "",
     hours: [
