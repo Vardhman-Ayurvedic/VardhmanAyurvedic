@@ -32,7 +32,8 @@ export async function verifyLoginCode(_: LoginState, formData: FormData): Promis
   const email = clean(formData.get("email"), 160).toLowerCase();
   const token = clean(formData.get("code"), 10).replace(/\D/g, "");
   const next = safeNext(formData.get("next"));
-  if (token.length !== 6) return { step: "code", email, error: "Enter the 6-digit code from the email", next };
+  // Supabase can be set to send 6 to 10 digit codes; accept whatever length arrives.
+  if (token.length < 6 || token.length > 10) return { step: "code", email, error: "Enter the code from the email", next };
   const supabase = await supabaseForUser();
   if (!supabase) return { step: "email", error: "Customer accounts are not set up yet", next };
 

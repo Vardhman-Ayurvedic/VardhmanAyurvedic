@@ -18,7 +18,7 @@ export function LoginForm({ next }: { next: string }) {
       <h1 className="mt-5 font-serif text-3xl text-forest">{onCodeStep ? "Check your email" : "Log in or sign up"}</h1>
       <p className="mt-2 text-sm text-muted">
         {onCodeStep ? (
-          <>We sent a 6-digit code to <span className="font-semibold text-forest">{email}</span>.</>
+          <>We sent a login code to <span className="font-semibold text-forest">{email}</span>.</>
         ) : (
           "Enter your email and we will send you a login code. New here? An account is created automatically."
         )}
@@ -42,8 +42,8 @@ export function LoginForm({ next }: { next: string }) {
             <input type="hidden" name="next" value={next} />
             <input type="hidden" name="email" value={email} />
             <label className="block">
-              <span className={labelCls}>6-digit code</span>
-              <input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} autoFocus className={`${inputCls} text-center text-2xl tracking-[0.5em]`} placeholder="••••••" />
+              <span className={labelCls}>Login code</span>
+              <input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" maxLength={10} autoFocus className={`${inputCls} text-center text-2xl tracking-[0.35em]`} placeholder="Enter code" />
             </label>
             {verified.error && <p className="text-sm text-rx">{verified.error}</p>}
             <button disabled={verifying} className="h-12 w-full rounded-full bg-forest font-semibold text-ivory hover:bg-forest-deep disabled:opacity-60">
