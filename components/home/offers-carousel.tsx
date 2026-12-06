@@ -14,7 +14,7 @@ export function OffersCarousel({ offers }: { offers: Offer[] }) {
 
   useEffect(() => {
     if (paused || slides.length < 2) return;
-    const t = setInterval(() => setI((n) => (n + 1) % slides.length), 5000);
+    const t = setInterval(() => setI((n) => (n + 1) % slides.length), 8000);
     return () => clearInterval(t);
   }, [paused, slides.length]);
 

@@ -8,7 +8,7 @@ export function AnnouncementBar({ messages }: { messages: string[] }) {
 
   useEffect(() => {
     if (list.length < 2) return;
-    const t = setInterval(() => setI((n) => (n + 1) % list.length), 4000);
+    const t = setInterval(() => setI((n) => (n + 1) % list.length), 6000);
     return () => clearInterval(t);
   }, [list.length]);
 
