@@ -1,0 +1,159 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest: #164e41;
+  --color-forest-deep: #0e3a30;
+  --color-botanical: #397563;
+  --color-sage: #a7b99a;
+  --color-sage-soft: #dfe6d6;
+  --color-earth: #b58a69;
+  --color-earth-deep: #8a6447;
+  --color-ivory: #f4ebdd;
+  --color-ivory-soft: #faf6ef;
+  --color-gold: #b8964f;
+  --color-ink: #1f2a26;
+  --color-muted: #5d6a64;
+  --color-line: #e4dccd;
+  --color-rx: #9a3b2e;
+
+  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-soft: 0 1px 2px rgb(22 78 65 / 0.04), 0 8px 24px -8px rgb(22 78 65 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(22 78 65 / 0.05), 0 22px 44px -16px rgb(22 78 65 / 0.28);
+
+  --animate-fade-up: fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-marquee: marquee 40s linear infinite;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-ivory-soft);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-sage);
+  color: var(--color-forest-deep);
+}
+
+.container-x {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 640px) {
+  .container-x {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .container-x {
+    padding-inline: 2rem;
+  }
+}
+
+.eyebrow {
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--color-botanical);
+}
+
+.card {
+  background: #fffdf9;
+  border: 1px solid var(--color-line);
+  border-radius: 1.5rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.leaf-texture {
+  background-image:
+    radial-gradient(circle at 20% 20%, rgb(167 185 154 / 0.25), transparent 45%),
+    radial-gradient(circle at 85% 75%, rgb(181 138 105 / 0.18), transparent 40%);
+}
+
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 22%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Lift the WhatsApp bubble above the mobile sticky buy bar on product pages. */
+@media (max-width: 767px) {
+  body:has(.sticky-buy) .wa-float {
+    bottom: 5.5rem;
+  }
+}
+
+/* The WhatsApp bubble is for customers; keep it off admin editing screens. */
+body:has(.admin-savebar) .wa-float {
+  display: none;
+}
