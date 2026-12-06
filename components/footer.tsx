@@ -13,7 +13,7 @@ export async function Footer() {
     <footer className="relative mt-24 overflow-hidden bg-forest-deep text-ivory/80 grain">
       <div className="container-x relative grid gap-12 py-16 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.3fr]">
         <div>
-          <Logo light logoUrl={store.logoUrl} />
+          <Logo light size="lg" logoUrl={store.logoUrl} />
           <p className="mt-5 max-w-sm text-sm leading-relaxed">
             Founded by {site.founder} in {site.established}, Vardhman Ayurvedic has grown from a small wholesale shop with two
             company associations into a trusted Ayurvedic destination across Gujarat, working with {site.companiesCount} companies.

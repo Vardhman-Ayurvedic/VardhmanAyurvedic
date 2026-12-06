@@ -9,6 +9,7 @@ function orderHtml(order: Order, headline: string, message: string, phone: strin
     .map((i) => `<tr><td style="padding:6px 0">${esc(i.name)} <span style="color:#5d6a64">(${esc(i.variant)}) x ${i.quantity}</span></td><td style="padding:6px 0;text-align:right">${inr(i.price * i.quantity)}</td></tr>`)
     .join("");
   return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1f2a26">
+  <img src="${site.url}/logo.png" width="72" height="72" alt="${esc(site.name)}" style="display:block;width:72px;height:72px;border-radius:50%;margin:0 0 12px" />
   <h2 style="color:#164e41;margin:0">${esc(site.name)}</h2>
   <p style="font-size:20px;margin:24px 0 4px;color:#164e41"><strong>${esc(headline)}</strong></p>
   <p style="margin:0 0 16px;color:#5d6a64">${esc(message)}</p>
